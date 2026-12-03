@@ -198,6 +198,21 @@
   .empty { text-align: center; padding: 26px 8px; color: var(--muted); }
   .fade { animation: fade .25s ease; }
   @keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .date-in { font-size: 13px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+  .date-in input { font-size: 16px; background: var(--field); border: 1.5px solid transparent; border-radius: 10px; padding: 4px 8px; color: var(--text); min-width: 0; max-width: 150px; -webkit-appearance: none; appearance: none; }
+  .date-in input:focus { border-color: var(--green); outline: none; }
+  .date-in input:invalid, .date-in input[value=""] { color: var(--muted); }
+  .up-group { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 6px 4px 8px; }
+  .up { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .up:first-of-type { border-top: 0; }
+  .up .day { flex: none; width: 54px; height: 58px; border-radius: 16px; background: var(--field); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05; }
+  .up .day b { font-size: 21px; } .up .day span { font-size: 10.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .up .day.soon { background: var(--orange); color: #fff; } .up .day.soon span { color: #fff; opacity: .9; }
+  .up .day.week { background: var(--mint-soft); color: #0f5a3e; }
+  .up .grow { flex: 1; min-width: 0; } .up .grow b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cbadge { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--forest); color: #fff; margin-right: 6px; }
+  .when { flex: none; text-align: right; font-weight: 700; font-size: 13px; }
+  .when.soon { color: var(--orange); } .when small { display: block; font-weight: 600; color: var(--muted); font-size: 11.5px; }
 </style>
 </head>
 <body>
@@ -343,11 +358,12 @@
     grades: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/></svg>',
     whatif: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg>',
     courses: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/></svg>',
+    upcoming: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16.5" rx="3"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><circle cx="12" cy="15" r="1.6"/></svg>',
     x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
     arrow: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>'
   };
-  const TABS = [['home', 'Home'], ['grades', 'Grades'], ['whatif', 'What-if'], ['courses', 'Courses']];
-  const TITLES = { home: 'Overview', grades: 'My <em>grades</em>', whatif: 'What <em>if</em>…', courses: 'Courses' };
+  const TABS = [['home', 'Home'], ['grades', 'Grades'], ['upcoming', 'Exams'], ['whatif', 'What-if'], ['courses', 'Courses']];
+  const TITLES = { home: 'Overview', grades: 'My <em>grades</em>', whatif: 'What <em>if</em>…', courses: 'Courses', upcoming: 'Coming <em>up</em>' };
   function renderNav() {
     const btns = TABS.map(([k, l]) => `<button class="navbtn ${state.tab === k ? 'on' : ''}" data-tab="${k}" aria-label="${l}">${ICONS[k]}<span class="tl">${l}</span></button>`).join('');
     $('#rail').innerHTML = `<div class="logo">g/</div>` + btns.replace(/<span class="tl">.*?<\/span>/g, '');
@@ -359,7 +375,7 @@
     $('#courseSelect').innerHTML = state.courses.map(x => `<option value="${x.id}" ${x.id === c.id ? 'selected' : ''}>${esc(x.name || 'Untitled')}</option>`).join('');
   }
   function go(tab) { state.tab = tab; save(); render(); window.scrollTo(0, 0); }
-  function render() { renderNav(); ({ home: renderHome, grades: renderGrades, whatif: renderWhatIf, courses: renderCourses })[state.tab](); }
+  function render() { renderNav(); ({ home: renderHome, grades: renderGrades, whatif: renderWhatIf, courses: renderCourses, upcoming: renderUpcoming })[state.tab](); }
 
   /* ---------- HOME ---------- */
   function renderHome() {
@@ -412,6 +428,8 @@
         <div class="small muted" style="margin-top:10px">Keep this pace → <b style="color:var(--text)">${r.pace === null ? '—' : fmt(r.pace) + '%'}</b> ${r.pace === null ? '' : badge(c, r.pace)}</div>
       </div>
 
+      ${(() => { const t = todayStr(); const nx = upcomingAll(c.id).filter(x => x.it.date && x.it.date >= t).sort((a, b) => a.it.date.localeCompare(b.it.date)).slice(0, 3);
+        return nx.length ? `<div class="card s12"><h2>Next up <button class="pill light" data-tab="upcoming" style="padding:6px 12px;font-size:13px">All exams</button></h2>${nx.map(x => upRow(x, false)).join('')}</div>` : ''; })()}
       <div class="card s7">
         <h2>What do I need? <span class="tiny muted">avg on what's left</span></h2>
         ${needRows || '<div class="empty">Add a grade scale.</div>'}
@@ -454,7 +472,8 @@
               <input class="field max" data-f="max" inputmode="decimal" value="${esc(it.max)}">
               <button class="icon-btn" data-a="delitem" aria-label="Delete item">${ICONS.x}</button>
             </div>
-            <div class="item-sub"><label class="switch"><input type="checkbox" data-f="opt" ${it.opt ? 'checked' : ''}>Optional</label></div>
+            <div class="item-sub"><label class="switch"><input type="checkbox" data-f="opt" ${it.opt ? 'checked' : ''}>Optional</label>
+              <label class="date-in">📅 <input type="date" data-f="date" value="${esc(it.date || '')}"></label></div>
           </div>`;
         }).join('')}
         <div class="bulk">
@@ -616,6 +635,61 @@
   }
 
   /* ---------- COURSES ---------- */
+  /* ---------- UPCOMING ---------- */
+  const DAY = 86400000;
+  const todayStr = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const parseD = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+  const daysUntil = s => Math.round((parseD(s) - parseD(todayStr())) / DAY);
+  function upcomingAll(courseFilter) {
+    const out = [];
+    state.courses.forEach(c => {
+      if (courseFilter && c.id !== courseFilter) return;
+      pendingItems(c).forEach(p => out.push({ c, it: p.it, cat: p.cat, worth: p.worth }));
+    });
+    return out;
+  }
+  function whenText(n) {
+    if (n === 0) return 'Today'; if (n === 1) return 'Tomorrow'; if (n === -1) return 'Yesterday';
+    if (n < 0) return `${-n} days ago`; if (n < 7) return `In ${n} days`;
+    const w = Math.round(n / 7); return n < 28 ? `In ${w} week${w > 1 ? 's' : ''}` : `In ${n} days`;
+  }
+  function upRow(x, showCourse = true) {
+    const has = !!x.it.date, n = has ? daysUntil(x.it.date) : null;
+    const d = has ? parseD(x.it.date) : null;
+    const cls = !has ? '' : n <= 2 ? 'soon' : n <= 7 ? 'week' : '';
+    const day = has ? `<div class="day ${cls}"><span>${d.toLocaleDateString('en-US', { month: 'short' })}</span><b>${d.getDate()}</b><span>${d.toLocaleDateString('en-US', { weekday: 'short' })}</span></div>`
+                    : `<div class="day"><b style="font-size:18px">?</b><span>no date</span></div>`;
+    return `<div class="up" data-cid="${x.c.id}">${day}
+      <div class="grow">${showCourse ? `<span class="cbadge">${esc(x.c.name || 'Course')}</span>` : ''}<b>${esc(x.it.name)}</b>
+        <span class="tiny muted">${esc(x.cat.name)} · ≈ ${fmt(x.worth)}% of grade${x.it.opt ? ' · optional' : ''}</span></div>
+      <div class="when ${n !== null && n <= 2 && n >= 0 ? 'soon' : ''}">${has ? whenText(n) : ''}</div></div>`;
+  }
+  function renderUpcoming() {
+    const all = upcomingAll();
+    const t = todayStr();
+    const dated = all.filter(x => x.it.date && x.it.date >= t).sort((a, b) => a.it.date.localeCompare(b.it.date));
+    const past = all.filter(x => x.it.date && x.it.date < t && !x.it.opt).sort((a, b) => b.it.date.localeCompare(a.it.date));
+    const undated = all.filter(x => !x.it.date && !x.it.opt);
+    const nextN = dated[0] ? daysUntil(dated[0].it.date) : null;
+    $('#view').innerHTML = `<div class="grid fade">
+      <div class="card hero s12">
+        <div class="hero-row"><div>
+          <div class="title">${dated.length ? `Next: <em>${esc(dated[0].it.name)}</em>` : 'Nothing <em>scheduled</em>'}</div>
+          <div class="sub">${dated.length ? `${esc(dated[0].c.name)} · ${whenText(nextN)} · ${dated.length} coming up` : 'Add dates to your exams in the Grades tab'}</div>
+        </div><div class="big-letter" style="font-size:${nextN !== null && nextN > 99 ? 22 : 30}px">${nextN === null ? '—' : nextN === 0 ? '!' : nextN}</div></div>
+        ${nextN !== null && nextN > 0 ? `<div class="sub" style="margin-top:6px">${nextN === 1 ? 'day' : 'days'} left</div>` : ''}
+      </div>
+      <div class="card s7"><h2>Coming up</h2>
+        ${dated.length ? dated.map(x => upRow(x)).join('') : '<div class="empty">No upcoming dates yet.<br>Open <b>Grades</b> and tap 📅 next to an exam to add its date.</div>'}
+      </div>
+      <div class="card s5">
+        ${past.length ? `<div class="up-group">Waiting for grade</div>${past.map(x => upRow(x)).join('')}<div style="height:14px"></div>` : ''}
+        <div class="up-group">No date yet</div>
+        ${undated.length ? undated.map(x => upRow(x)).join('') : '<div class="small muted" style="padding:6px 4px">Everything pending has a date. 👌</div>'}
+      </div>
+    </div>`;
+  }
+
   function renderCourses() {
     $('#view').innerHTML = `<div class="grid fade">
       <div class="card s12">
@@ -673,6 +747,7 @@
   document.addEventListener('change', e => {
     const t = e.target, f = t.dataset.f, c = course();
     if (t.id === 'courseSelect') { state.active = t.value; save(); render(); return; }
+    if (f === 'date') { const k = findCat(t), it = findItem(t, k); it.date = t.value || ''; save(); return; }
     if (f === 'opt') { const k = findCat(t), it = findItem(t, k); it.opt = t.checked; save(); renderGrades(); }
     if (f === 'wiInc') { c.wi.inc[t.closest('[data-wi]').dataset.wi] = t.checked; save(); renderWhatIf(); }
     if (f === 'rowSel') { c.wi.rowId = t.value; if (c.wi.colId === t.value) c.wi.colId = null; save(); renderWhatIf(); }
@@ -682,6 +757,7 @@
 
   document.addEventListener('click', e => {
     const tb = e.target.closest('[data-tab]'); if (tb) { go(tb.dataset.tab); return; }
+    const upr = e.target.closest('.up[data-cid]'); if (upr) { state.active = upr.dataset.cid; save(); go('grades'); return; }
     const pr = e.target.closest('[data-preset]');
     if (pr) {
       const c = course(), r = calc(c), p = pr.dataset.preset;
@@ -733,6 +809,7 @@
     save(); render();
   });
 
+  try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
   render();
 })();
 </script>
