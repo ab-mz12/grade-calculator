@@ -210,6 +210,11 @@
   .up .day.soon { background: var(--orange); color: #fff; } .up .day.soon span { color: #fff; opacity: .9; }
   .up .day.week { background: var(--mint-soft); color: #0f5a3e; }
   .up .grow { flex: 1; min-width: 0; } .up .grow b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cbadge.own { background: transparent; color: var(--orange); border: 1.5px solid var(--orange); padding: 1px 7px; }
+  .exam-form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .exam-form .full { grid-column: span 2; }
+  .exam-form label { font-size: 11.5px; color: var(--muted); margin: 0 0 4px 4px; display: block; }
+  .up .icon-btn { width: 34px; height: 34px; }
   .cbadge { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--forest); color: #fff; margin-right: 6px; }
   .when { flex: none; text-align: right; font-weight: 700; font-size: 13px; }
   .when.soon { color: var(--orange); } .when small { display: block; font-weight: 600; color: var(--muted); font-size: 11.5px; }
@@ -274,6 +279,7 @@
   if (!state || !Array.isArray(state.courses) || !state.courses.length) { const c = blankCourse(); state = { courses: [c], active: c.id }; }
   state.courses.forEach(c => { c.wi = Object.assign(wiDefaults(), c.wi || {}); c.scale = c.scale || clone(DEFAULT_SCALE); });
   state.tab = state.tab || 'home';
+  state.exams = Array.isArray(state.exams) ? state.exams : [];
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
   const course = () => state.courses.find(c => c.id === state.active) || state.courses[0];
 
@@ -653,7 +659,19 @@
     if (n < 0) return `${-n} days ago`; if (n < 7) return `In ${n} days`;
     const w = Math.round(n / 7); return n < 28 ? `In ${w} week${w > 1 ? 's' : ''}` : `In ${n} days`;
   }
+  function examRow(e) {
+    const n = daysUntil(e.date), d = parseD(e.date);
+    const cls = n < 0 ? '' : n <= 2 ? 'soon' : n <= 7 ? 'week' : '';
+    const t12 = e.time ? new Date('2000-01-01T' + e.time).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '';
+    return `<div class="up" data-eid="${e.id}">
+      <div class="day ${cls}"><span>${d.toLocaleDateString('en-US', { month: 'short' })}</span><b>${d.getDate()}</b><span>${d.toLocaleDateString('en-US', { weekday: 'short' })}</span></div>
+      <div class="grow">${e.subject ? `<span class="cbadge own">${esc(e.subject)}</span>` : ''}<b>${esc(e.title)}</b>
+        <span class="tiny muted">${[t12, e.note].filter(Boolean).map(esc).join(' · ') || 'Tap to edit'}</span></div>
+      <div class="when ${n >= 0 && n <= 2 ? 'soon' : ''}">${whenText(n)}</div>
+      <button class="icon-btn" data-a="delExam" aria-label="Delete exam">${ICONS.x}</button></div>`;
+  }
   function upRow(x, showCourse = true) {
+    if (x.exam) return examRow(x.exam);
     const has = !!x.it.date, n = has ? daysUntil(x.it.date) : null;
     const d = has ? parseD(x.it.date) : null;
     const cls = !has ? '' : n <= 2 ? 'soon' : n <= 7 ? 'week' : '';
@@ -664,10 +682,15 @@
         <span class="tiny muted">${esc(x.cat.name)} · ≈ ${fmt(x.worth)}% of grade${x.it.opt ? ' · optional' : ''}</span></div>
       <div class="when ${n !== null && n <= 2 && n >= 0 ? 'soon' : ''}">${has ? whenText(n) : ''}</div></div>`;
   }
+  let editingExam = null;
   function renderUpcoming() {
     const all = upcomingAll();
     const t = todayStr();
-    const dated = all.filter(x => x.it.date && x.it.date >= t).sort((a, b) => a.it.date.localeCompare(b.it.date));
+    const own = state.exams.map(e => ({ exam: e, it: { date: e.date, name: e.title }, c: { name: e.subject || 'Exam' } }));
+    const dated = all.filter(x => x.it.date && x.it.date >= t).concat(own.filter(x => x.it.date >= t)).sort((a, b) => a.it.date.localeCompare(b.it.date));
+    const pastOwn = own.filter(x => x.it.date < t).sort((a, b) => b.it.date.localeCompare(a.it.date));
+    const ed = state.exams.find(e => e.id === editingExam);
+    const subjects = [...new Set(state.courses.map(c => c.name).concat(state.exams.map(e => e.subject)).filter(Boolean))];
     const past = all.filter(x => x.it.date && x.it.date < t && !x.it.opt).sort((a, b) => b.it.date.localeCompare(a.it.date));
     const undated = all.filter(x => !x.it.date && !x.it.opt);
     const nextN = dated[0] ? daysUntil(dated[0].it.date) : null;
@@ -675,14 +698,31 @@
       <div class="card hero s12">
         <div class="hero-row"><div>
           <div class="title">${dated.length ? `Next: <em>${esc(dated[0].it.name)}</em>` : 'Nothing <em>scheduled</em>'}</div>
-          <div class="sub">${dated.length ? `${esc(dated[0].c.name)} · ${whenText(nextN)} · ${dated.length} coming up` : 'Add dates to your exams in the Grades tab'}</div>
+          <div class="sub">${dated.length ? `${esc(dated[0].c.name)} · ${whenText(nextN)} · ${dated.length} coming up` : 'Add an exam below, or add dates in the Grades tab'}</div>
         </div><div class="big-letter" style="font-size:${nextN !== null && nextN > 99 ? 22 : 30}px">${nextN === null ? '—' : nextN === 0 ? '!' : nextN}</div></div>
         ${nextN !== null && nextN > 0 ? `<div class="sub" style="margin-top:6px">${nextN === 1 ? 'day' : 'days'} left</div>` : ''}
       </div>
+      <div class="card s12" id="examForm">
+        <h2>${ed ? 'Edit exam' : 'Add an exam'} <span class="tiny muted">doesn't affect your grades</span></h2>
+        <div class="exam-form">
+          <div class="full"><label>Exam</label><input class="field" id="exTitle" placeholder="e.g. Chemistry quiz" value="${esc(ed?.title || '')}"></div>
+          <div class="full"><label>Subject (optional)</label><input class="field" id="exSubject" list="subjList" placeholder="e.g. CHEM 101" value="${esc(ed?.subject || '')}">
+            <datalist id="subjList">${subjects.map(n => `<option value="${esc(n)}">`).join('')}</datalist></div>
+          <div><label>Date</label><input class="field" id="exDate" type="date" value="${esc(ed?.date || '')}"></div>
+          <div><label>Time (optional)</label><input class="field" id="exTime" type="time" value="${esc(ed?.time || '')}"></div>
+          <div class="full"><label>Notes (optional)</label><input class="field" id="exNote" placeholder="Room, chapters, etc." value="${esc(ed?.note || '')}"></div>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:12px;align-items:center">
+          <button class="pill orange" data-a="saveExam">${ed ? 'Save changes' : '+ Add exam'}</button>
+          ${ed ? '<button class="pill light" data-a="cancelExam">Cancel</button>' : ''}
+          <span class="small" id="exMsg" style="color:#b3401f"></span>
+        </div>
+      </div>
       <div class="card s7"><h2>Coming up</h2>
-        ${dated.length ? dated.map(x => upRow(x)).join('') : '<div class="empty">No upcoming dates yet.<br>Open <b>Grades</b> and tap 📅 next to an exam to add its date.</div>'}
+        ${dated.length ? dated.map(x => upRow(x)).join('') : '<div class="empty">No upcoming exams yet.<br>Add one above, or tap 📅 next to an exam in <b>Grades</b>.</div>'}
       </div>
       <div class="card s5">
+        ${pastOwn.length ? `<div class="up-group">Past exams</div>${pastOwn.slice(0, 8).map(x => upRow(x)).join('')}<div style="height:14px"></div>` : ''}
         ${past.length ? `<div class="up-group">Waiting for grade</div>${past.map(x => upRow(x)).join('')}<div style="height:14px"></div>` : ''}
         <div class="up-group">No date yet</div>
         ${undated.length ? undated.map(x => upRow(x)).join('') : '<div class="small muted" style="padding:6px 4px">Everything pending has a date. 👌</div>'}
@@ -757,6 +797,8 @@
 
   document.addEventListener('click', e => {
     const tb = e.target.closest('[data-tab]'); if (tb) { go(tb.dataset.tab); return; }
+    const exr = e.target.closest('.up[data-eid]');
+    if (exr && !e.target.closest('[data-a]')) { editingExam = exr.dataset.eid; renderUpcoming(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     const upr = e.target.closest('.up[data-cid]'); if (upr) { state.active = upr.dataset.cid; save(); go('grades'); return; }
     const pr = e.target.closest('[data-preset]');
     if (pr) {
@@ -788,6 +830,20 @@
       }
       case 'loadScen': { const s = c.wi.scenarios.find(x => x.id === b.closest('[data-sid]').dataset.sid); Object.assign(c.wi.vals, s.vals); c.wi.inc = Object.assign({}, s.inc); save(); renderWhatIf(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
       case 'delScen': c.wi.scenarios = c.wi.scenarios.filter(x => x.id !== b.closest('[data-sid]').dataset.sid); save(); updateWhatIf(); return;
+      case 'saveExam': {
+        const title = $('#exTitle').value.trim(), date = $('#exDate').value;
+        if (!title || !date) { $('#exMsg').textContent = 'Add a name and a date.'; return; }
+        const data = { title, date, subject: $('#exSubject').value.trim(), time: $('#exTime').value, note: $('#exNote').value.trim() };
+        const ex = state.exams.find(x => x.id === editingExam);
+        if (ex) Object.assign(ex, data); else state.exams.push(Object.assign({ id: uid() }, data));
+        editingExam = null; save(); renderUpcoming(); return;
+      }
+      case 'cancelExam': editingExam = null; renderUpcoming(); return;
+      case 'delExam': {
+        const id = b.closest('[data-eid]').dataset.eid, ex = state.exams.find(x => x.id === id);
+        if (!ask(`Delete "${ex.title}"?`)) return;
+        state.exams = state.exams.filter(x => x.id !== id); if (editingExam === id) editingExam = null; save(); renderUpcoming(); return;
+      }
       case 'newCourse': { const n = blankCourse(); state.courses.push(n); state.active = n.id; save(); go('grades'); return; }
       case 'pickCourse': state.active = b.closest('[data-cid]').dataset.cid; save(); go('home'); return;
       case 'dupCourse': {
