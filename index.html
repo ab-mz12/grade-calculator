@@ -210,6 +210,20 @@
   .up .day.soon { background: var(--orange); color: #fff; } .up .day.soon span { color: #fff; opacity: .9; }
   .up .day.week { background: var(--mint-soft); color: #0f5a3e; }
   .up .grow { flex: 1; min-width: 0; } .up .grow b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gpa-row { display: grid; grid-template-columns: 1fr 56px 108px 40px; gap: 6px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+  .gpa-row:first-of-type { border-top: 0; }
+  .gpa-row .nm b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gpa-row .field { padding: 8px 6px; text-align: center; }
+  .gpa-row select.field { font-size: 14px; text-align: left; padding-right: 24px; }
+  .gpa-row .nm .field { text-align: left; }
+  .gpa-row.off { opacity: .45; }
+  .gpa-head { display: grid; grid-template-columns: 1fr 56px 108px 40px; gap: 6px; font-size: 11px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 0 0 6px; }
+  .gpa-big { display: flex; gap: 22px; flex-wrap: wrap; position: relative; z-index: 1; margin-top: 8px; }
+  .gpa-big div b { font-size: 40px; letter-spacing: -1.2px; display: block; line-height: 1; }
+  .gpa-big div span { font-size: 12.5px; color: #a9c4b8; }
+  .pts-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .pts-grid label { display: flex; align-items: center; gap: 6px; background: var(--field); border-radius: 12px; padding: 4px 4px 4px 10px; font-weight: 700; font-size: 14px; }
+  .pts-grid input { width: 100%; min-width: 0; border: 0; background: #fff; border-radius: 9px; padding: 6px; text-align: center; }
   .cbadge.own { background: transparent; color: var(--orange); border: 1.5px solid var(--orange); padding: 1px 7px; }
   .exam-form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .exam-form .full { grid-column: span 2; }
@@ -280,6 +294,8 @@
   state.courses.forEach(c => { c.wi = Object.assign(wiDefaults(), c.wi || {}); c.scale = c.scale || clone(DEFAULT_SCALE); });
   state.tab = state.tab || 'home';
   state.exams = Array.isArray(state.exams) ? state.exams : [];
+  const GPA_POINTS = [['A+', 4], ['A', 4], ['B+', 3.5], ['B', 3], ['C+', 2.5], ['C', 2], ['D+', 1.5], ['D', 1], ['F', 0]];
+  state.gpa = Object.assign({ points: GPA_POINTS.map(([l, p]) => ({ l, p })), extra: [], prevGpa: '', prevCredits: '', target: '', courses: {} }, state.gpa || {});
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
   const course = () => state.courses.find(c => c.id === state.active) || state.courses[0];
 
@@ -365,11 +381,12 @@
     whatif: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg>',
     courses: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/></svg>',
     upcoming: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16.5" rx="3"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><circle cx="12" cy="15" r="1.6"/></svg>',
+    gpa: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5"/><path d="M22 9v5"/></svg>',
     x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
     arrow: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>'
   };
-  const TABS = [['home', 'Home'], ['grades', 'Grades'], ['upcoming', 'Exams'], ['whatif', 'What-if'], ['courses', 'Courses']];
-  const TITLES = { home: 'Overview', grades: 'My <em>grades</em>', whatif: 'What <em>if</em>…', courses: 'Courses', upcoming: 'Coming <em>up</em>' };
+  const TABS = [['home', 'Home'], ['grades', 'Grades'], ['upcoming', 'Exams'], ['whatif', 'What-if'], ['gpa', 'GPA'], ['courses', 'Courses']];
+  const TITLES = { home: 'Overview', grades: 'My <em>grades</em>', whatif: 'What <em>if</em>…', courses: 'Courses', upcoming: 'Coming <em>up</em>', gpa: 'My <em>GPA</em>' };
   function renderNav() {
     const btns = TABS.map(([k, l]) => `<button class="navbtn ${state.tab === k ? 'on' : ''}" data-tab="${k}" aria-label="${l}">${ICONS[k]}<span class="tl">${l}</span></button>`).join('');
     $('#rail').innerHTML = `<div class="logo">g/</div>` + btns.replace(/<span class="tl">.*?<\/span>/g, '');
@@ -381,7 +398,7 @@
     $('#courseSelect').innerHTML = state.courses.map(x => `<option value="${x.id}" ${x.id === c.id ? 'selected' : ''}>${esc(x.name || 'Untitled')}</option>`).join('');
   }
   function go(tab) { state.tab = tab; save(); render(); window.scrollTo(0, 0); }
-  function render() { renderNav(); ({ home: renderHome, grades: renderGrades, whatif: renderWhatIf, courses: renderCourses, upcoming: renderUpcoming })[state.tab](); }
+  function render() { renderNav(); ({ home: renderHome, grades: renderGrades, whatif: renderWhatIf, courses: renderCourses, upcoming: renderUpcoming, gpa: renderGpa })[state.tab](); }
 
   /* ---------- HOME ---------- */
   function renderHome() {
@@ -410,6 +427,9 @@
         </div>
       </div>
 
+      ${(() => { const has = state.courses.some(x => x.cats.some(k => k.items.some(i => num(i.score) !== null)));
+        const old = !state.lastBackup || -daysUntil(state.lastBackup) >= 7;
+        return has && old ? `<div class="card s12" style="display:flex;align-items:center;gap:12px;background:var(--peach)"><div class="grow" style="flex:1"><b>Back up your grades</b><div class="small muted">${state.lastBackup ? 'Last backup ' + whenAgo(state.lastBackup) : 'You haven\'t made a backup yet'} — keeps your data safe if Safari clears it.</div></div><button class="pill dark" data-a="backup">Backup</button></div>` : ''; })()}
       <div class="card s4 half">
         <h2>Secured</h2>
         <div class="num">${fmt(r.worst)}<small>/ 100</small></div>
@@ -730,6 +750,154 @@
     </div>`;
   }
 
+  /* ---------- GPA ---------- */
+  const ptsOf = l => { const x = state.gpa.points.find(p => p.l.trim().toLowerCase() === String(l).trim().toLowerCase()); return x && num(x.p) !== null ? +x.p : null; };
+  const gpaLetters = () => state.gpa.points.map(p => p.l).filter(Boolean);
+  function gpaCourse(c) {
+    const g = state.gpa.courses[c.id] = Object.assign({ credits: '', grade: 'auto', on: true }, state.gpa.courses[c.id] || {});
+    const r = calc(c);
+    const done = r.remaining < 1e-6;
+    const auto = r.pace === null ? null : letter(c, done ? r.worst : r.pace);
+    const L = g.grade === 'auto' ? auto : g.grade;
+    return { g, r, done, auto, L, pts: L ? ptsOf(L) : null, cr: num(g.credits) || 0 };
+  }
+  function gpaCalc() {
+    let q = 0, cr = 0;
+    const rows = state.courses.map(c => ({ c, ...gpaCourse(c) }));
+    rows.forEach(x => { if (x.g.on && x.cr > 0 && x.pts !== null) { q += x.pts * x.cr; cr += x.cr; } });
+    state.gpa.extra.forEach(x => { const p = ptsOf(x.letter), k = num(x.credits) || 0; if (p !== null && k > 0) { q += p * k; cr += k; } });
+    const sem = cr ? q / cr : null;
+    const pg = num(state.gpa.prevGpa), pc = num(state.gpa.prevCredits) || 0;
+    const cum = (pg !== null && pc > 0) ? (cr ? (pg * pc + q) / (pc + cr) : pg) : sem;
+    const tgt = num(state.gpa.target);
+    let need = null;
+    if (tgt !== null && cr > 0 && pg !== null && pc > 0) need = (tgt * (pc + cr) - pg * pc) / cr;
+    return { rows, sem, cum, cr, pc, pg, need, tgt };
+  }
+  const g2 = v => v === null || isNaN(v) ? '—' : (Math.round(v * 100) / 100).toFixed(2);
+  function renderGpa() {
+    const R = gpaCalc(), L = gpaLetters();
+    const opt = (sel, auto) => `<option value="auto" ${sel === 'auto' ? 'selected' : ''}>Auto${auto ? ' · ' + esc(auto) : ''}</option>` + L.map(l => `<option ${sel === l ? 'selected' : ''}>${esc(l)}</option>`).join('');
+    const lopt = sel => `<option value="">—</option>` + L.map(l => `<option ${sel === l ? 'selected' : ''}>${esc(l)}</option>`).join('');
+    $('#view').innerHTML = `<div class="grid fade">
+      <div class="card hero s12">
+        <div class="title">Your GPA ${R.cr ? 'this semester' : ''}</div>
+        <div class="gpa-big">
+          <div><b id="gSem">${g2(R.sem)}</b><span>Semester · <span id="gCr">${fmt(R.cr, 0)}</span> credits</span></div>
+          <div><b id="gCum" style="color:var(--mint)">${g2(R.cum)}</b><span>Cumulative${R.pc ? ' · ' + fmt(R.pc + R.cr, 0) + ' credits' : ''}</span></div>
+        </div>
+        <div class="sub" style="margin-top:10px">Out of 4.00 · "Auto" uses each course's predicted letter at your current pace</div>
+      </div>
+
+      <div class="card s7">
+        <h2>This semester</h2>
+        <div class="gpa-head"><span>Course</span><span style="text-align:center">Credits</span><span style="text-align:center">Grade</span><span></span></div>
+        ${R.rows.map(x => `<div class="gpa-row ${x.g.on ? '' : 'off'}" data-gc="${x.c.id}">
+            <div class="nm"><b>${esc(x.c.name || 'Untitled')}</b><span class="tiny muted">${x.auto ? (x.done ? 'Final' : 'Predicted') + ': ' + esc(x.auto) : 'No grades yet'}${x.pts !== null && x.cr ? ' · ' + g2(x.pts) + ' pts' : ''}</span></div>
+            <input class="field" data-g="ccr" inputmode="decimal" placeholder="0" value="${esc(x.g.credits)}">
+            <select class="field" data-g="cgr">${opt(x.g.grade, x.auto)}</select>
+            <label class="switch" title="Count in GPA"><input type="checkbox" data-g="con" ${x.g.on ? 'checked' : ''}></label>
+          </div>`).join('') || '<div class="small muted">No courses yet.</div>'}
+        ${state.gpa.extra.map(x => `<div class="gpa-row" data-gx="${x.id}">
+            <div class="nm"><input class="field" data-g="xname" placeholder="Course name" value="${esc(x.name)}"></div>
+            <input class="field" data-g="xcr" inputmode="decimal" placeholder="0" value="${esc(x.credits)}">
+            <select class="field" data-g="xgr">${lopt(x.letter)}</select>
+            <button class="icon-btn" data-a="delGx">${ICONS.x}</button>
+          </div>`).join('')}
+        <button class="pill light" data-a="addGx" style="margin-top:12px">+ Add a course</button>
+        <div class="tiny muted" style="margin-top:8px">Courses from your Grade Calculator appear automatically. Use "Add a course" for ones you don't track there. Turn the switch off to leave a course out (e.g. pass/fail).</div>
+      </div>
+
+      <div class="card s5">
+        <h2>Previous semesters</h2>
+        <div class="exam-form">
+          <div><label>Cumulative GPA so far</label><input class="field" data-g="pgpa" inputmode="decimal" placeholder="e.g. 3.45" value="${esc(state.gpa.prevGpa)}"></div>
+          <div><label>Credits completed</label><input class="field" data-g="pcr" inputmode="decimal" placeholder="e.g. 32" value="${esc(state.gpa.prevCredits)}"></div>
+          <div class="full"><label>Target cumulative GPA (optional)</label><input class="field" data-g="tgt" inputmode="decimal" placeholder="e.g. 3.50" value="${esc(state.gpa.target)}"></div>
+        </div>
+        <div class="small" id="gNeed" style="margin-top:10px"></div>
+        <h2 style="margin-top:18px">Points per letter</h2>
+        <div class="pts-grid">${state.gpa.points.map((p, i) => `<label>${esc(p.l)}<input data-g="pt" data-i="${i}" inputmode="decimal" value="${esc(p.p)}"></label>`).join('')}</div>
+        <button class="pill light" data-a="resetPts" style="margin-top:10px">Reset to 4.0 scale</button>
+      </div>
+    </div>`;
+    updateGpa();
+  }
+  function updateGpa() {
+    const R = gpaCalc();
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    set('gSem', g2(R.sem)); set('gCum', g2(R.cum)); set('gCr', fmt(R.cr, 0));
+    R.rows.forEach(x => {
+      const row = document.querySelector(`[data-gc="${x.c.id}"]`); if (!row) return;
+      row.classList.toggle('off', !x.g.on);
+      row.querySelector('.tiny').textContent = (x.auto ? (x.done ? 'Final' : 'Predicted') + ': ' + x.auto : 'No grades yet') + (x.pts !== null && x.cr ? ' · ' + g2(x.pts) + ' pts' : '');
+    });
+    const n = $('#gNeed'); if (!n) return;
+    if (R.tgt === null) n.innerHTML = '';
+    else if (R.pg === null || !R.pc) n.innerHTML = '<span class="muted">Add your cumulative GPA and credits to see what you need.</span>';
+    else if (!R.cr) n.innerHTML = '<span class="muted">Add credit hours to this semester\'s courses first.</span>';
+    else if (R.need <= 0) n.innerHTML = '<span class="ok">You hit that target whatever you get this semester ✓</span>';
+    else if (R.need > (Math.max(...state.gpa.points.map(p => num(p.p) || 0)))) n.innerHTML = `<span style="color:#b3401f;font-weight:700">Not reachable this semester</span> <span class="muted">(you'd need ${g2(R.need)})</span>`;
+    else n.innerHTML = `To reach <b>${g2(R.tgt)}</b> you need a <b>${g2(R.need)}</b> semester GPA.`;
+  }
+  document.addEventListener('input', e => {
+    const t = e.target, f = t.dataset.g; if (!f) return;
+    const gc = t.closest('[data-gc]'), gx = t.closest('[data-gx]');
+    const cg = gc && state.gpa.courses[gc.dataset.gc], xr = gx && state.gpa.extra.find(x => x.id === gx.dataset.gx);
+    switch (f) {
+      case 'ccr': cg.credits = t.value; break;
+      case 'cgr': cg.grade = t.value; break;
+      case 'con': cg.on = t.checked; break;
+      case 'xname': xr.name = t.value; break;
+      case 'xcr': xr.credits = t.value; break;
+      case 'xgr': xr.letter = t.value; break;
+      case 'pgpa': state.gpa.prevGpa = t.value; break;
+      case 'pcr': state.gpa.prevCredits = t.value; break;
+      case 'tgt': state.gpa.target = t.value; break;
+      case 'pt': state.gpa.points[+t.dataset.i].p = t.value; break;
+      default: return;
+    }
+    save(); updateGpa();
+  });
+  document.addEventListener('change', e => { if (['cgr', 'con', 'xgr'].includes(e.target.dataset.g)) e.target.dispatchEvent(new Event('input', { bubbles: true })); });
+
+  function whenAgo(iso) { const n = -daysUntil(iso); return n <= 0 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`; }
+  async function doBackup() {
+    const data = JSON.parse(JSON.stringify(state)); delete data.tab;
+    const text = JSON.stringify({ app: 'grade-calculator', version: 1, saved: new Date().toISOString(), data }, null, 1);
+    const name = `grades-backup-${todayStr()}.json`;
+    let ok = false;
+    try {
+      const file = new File([text], name, { type: 'application/json' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Grades backup' }); ok = true; }
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+    if (!ok) {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name;
+      document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); ok = true;
+    }
+    state.lastBackup = todayStr(); save(); render();
+  }
+  function doRestore(file) {
+    const rd = new FileReader();
+    rd.onload = () => {
+      try {
+        const j = JSON.parse(rd.result), d = j && j.data ? j.data : j;
+        if (!d || !Array.isArray(d.courses)) throw new Error('bad');
+        const n = d.courses.length;
+        if (!ask(`Restore ${n} course${n === 1 ? '' : 's'} from this backup? This replaces what's in the app now.`)) return;
+        const keepTab = state.tab; state = d; state.tab = keepTab;
+        state.courses.forEach(c => { c.wi = Object.assign(wiDefaults(), c.wi || {}); c.scale = c.scale || clone(DEFAULT_SCALE); });
+        state.exams = Array.isArray(state.exams) ? state.exams : [];
+        state.gpa = Object.assign({ points: GPA_POINTS.map(([l, p]) => ({ l, p })), extra: [], prevGpa: '', prevCredits: '', target: '', courses: {} }, state.gpa || {});
+        if (!state.courses.length) state.courses.push(blankCourse());
+        if (!state.courses.find(c => c.id === state.active)) state.active = state.courses[0].id;
+        save(); render(); try { alert('✓ Restored'); } catch (e) {}
+      } catch (e) { try { alert("That file isn't a Grade Calculator backup."); } catch (_) {} }
+    };
+    rd.readAsText(file);
+  }
+  document.addEventListener('change', e => { if (e.target.id === 'restoreFile' && e.target.files[0]) { doRestore(e.target.files[0]); e.target.value = ''; } });
+
   function renderCourses() {
     $('#view').innerHTML = `<div class="grid fade">
       <div class="card s12">
@@ -742,6 +910,16 @@
             <button class="icon-btn" data-a="delCourse">${ICONS.x}</button>
           </div>`; }).join('')}
         <div class="tiny muted" style="margin-top:12px">"Copy" duplicates a course's setup with empty scores — handy for a new course with the same breakdown. Data is saved on this device.</div>
+      </div>
+      <div class="card s12">
+        <h2>Backup &amp; restore</h2>
+        <div class="small muted">Save everything (courses, grades, exams, GPA) to a file in Files or iCloud Drive. If your data ever disappears, or you move to the Home Screen version, tap Restore and pick that file.</div>
+        <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+          <button class="pill dark" data-a="backup">⬇︎ Backup</button>
+          <button class="pill light" data-a="restore">⬆︎ Restore</button>
+          <input type="file" id="restoreFile" accept=".json,application/json" style="display:none">
+        </div>
+        <div class="tiny muted" style="margin-top:10px">${state.lastBackup ? 'Last backup: ' + whenAgo(state.lastBackup) : 'No backup yet'}</div>
       </div>
     </div>`;
   }
@@ -844,6 +1022,11 @@
         if (!ask(`Delete "${ex.title}"?`)) return;
         state.exams = state.exams.filter(x => x.id !== id); if (editingExam === id) editingExam = null; save(); renderUpcoming(); return;
       }
+      case 'addGx': state.gpa.extra.push({ id: uid(), name: '', credits: '', letter: '' }); save(); renderGpa(); return;
+      case 'delGx': state.gpa.extra = state.gpa.extra.filter(x => x.id !== b.closest('[data-gx]').dataset.gx); save(); renderGpa(); return;
+      case 'resetPts': state.gpa.points = GPA_POINTS.map(([l, p]) => ({ l, p })); save(); renderGpa(); return;
+      case 'backup': doBackup(); return;
+      case 'restore': $('#restoreFile').click(); return;
       case 'newCourse': { const n = blankCourse(); state.courses.push(n); state.active = n.id; save(); go('grades'); return; }
       case 'pickCourse': state.active = b.closest('[data-cid]').dataset.cid; save(); go('home'); return;
       case 'dupCourse': {
